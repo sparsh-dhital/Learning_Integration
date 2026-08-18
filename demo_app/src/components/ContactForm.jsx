@@ -30,7 +30,7 @@ export default function ContactForm() {
 
   if (status === "success") {
     return (
-      <div className="h-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-8 text-center shadow-sm flex flex-col items-center justify-center transition-colors duration-300">
+      <div className="w-full h-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-8 text-center shadow-sm flex flex-col items-center justify-center transition-colors duration-300">
         <div className="w-16 h-16 bg-teal-500/10 rounded-full flex items-center justify-center mb-4">
           <CheckCircle2 className="w-8 h-8 text-teal-600 dark:text-teal-400" />
         </div>
@@ -51,7 +51,7 @@ export default function ContactForm() {
   }
 
   return (
-    <div className="h-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-8 shadow-sm flex flex-col justify-between transition-colors duration-300">
+    <div className="w-full h-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-8 shadow-sm flex flex-col justify-between transition-colors duration-300">
       <div>
         <div className="mb-6">
           <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white mb-1.5">

@@ -1,13 +1,15 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Sun, Moon, Menu, X, Bus, ShieldCheck } from "lucide-react";
+import { Sun, Moon, Menu, X, Bus, ShieldCheck, LogOut } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 
 export default function Navbar() {
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+  const { user, logout } = useAuth();
 
   useEffect(() => {
     const isDark = document.documentElement.classList.contains("dark");
@@ -28,9 +30,19 @@ export default function Navbar() {
 
   const isActive = (path) => location.pathname === path;
 
+  // Handle dynamic login/logout action
+  const handleAuthAction = () => {
+    if (user) {
+      logout();
+      navigate("/");
+    } else {
+      navigate("/login");
+    }
+  };
+
   return (
     <nav className="sticky top-0 z-50 w-full backdrop-blur-xl bg-white/70 dark:bg-[#030712]/75 border-b border-zinc-200/80 dark:border-zinc-800/60 transition-colors duration-300">
-      <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+      <div className="max-w-[1400px] mx-auto px-6 h-20 flex items-center justify-between">
         {/* Logo */}
         <Link to="/" className="flex items-center gap-2.5 group cursor-pointer">
           <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-teal-600 to-cyan-500 flex items-center justify-center text-white shadow-lg shadow-teal-500/20 group-hover:scale-105 transition-transform">
@@ -99,14 +111,24 @@ export default function Navbar() {
           </motion.button>
 
           <button
-            onClick={() => navigate("/dashboard")}
-            className="relative overflow-hidden px-5 py-2.5 bg-teal-600 hover:bg-teal-500 text-white rounded-xl font-semibold text-sm transition-all shadow-md shadow-teal-500/20 flex items-center gap-2 cursor-pointer group border border-teal-500/50"
+            onClick={handleAuthAction}
+            className={`relative overflow-hidden px-5 py-2.5 rounded-xl font-semibold text-sm transition-all shadow-md flex items-center gap-2 cursor-pointer group border ${
+              user
+                ? "bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 border-red-500/20 shadow-none"
+                : "bg-teal-600 hover:bg-teal-500 text-white border-teal-500/50 shadow-teal-500/20"
+            }`}
           >
             <span className="relative z-10 flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4" />
-              Student Login
+              {user ? (
+                <LogOut className="w-4 h-4" />
+              ) : (
+                <ShieldCheck className="w-4 h-4" />
+              )}
+              {user ? "Sign Out" : "Login"}
             </span>
-            <div className="absolute inset-0 bg-gradient-to-r from-teal-500 to-cyan-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+            {!user && (
+              <div className="absolute inset-0 bg-gradient-to-r from-teal-500 to-cyan-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+            )}
           </button>
         </div>
 
@@ -179,12 +201,20 @@ export default function Navbar() {
             <button
               onClick={() => {
                 setIsMobileMenuOpen(false);
-                navigate("/dashboard");
+                handleAuthAction();
               }}
-              className="w-full py-3 bg-teal-600 text-white rounded-xl font-semibold flex items-center justify-center gap-2 shadow-md shadow-teal-500/20"
+              className={`w-full py-3 rounded-xl font-semibold flex items-center justify-center gap-2 shadow-md ${
+                user
+                  ? "bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20"
+                  : "bg-teal-600 text-white shadow-teal-500/20"
+              }`}
             >
-              <ShieldCheck className="w-4 h-4" />
-              Student Login
+              {user ? (
+                <LogOut className="w-4 h-4" />
+              ) : (
+                <ShieldCheck className="w-4 h-4" />
+              )}
+              {user ? "Sign Out" : "Login"}
             </button>
           </motion.div>
         )}
