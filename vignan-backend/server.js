@@ -5,6 +5,7 @@ const mongoose = require("mongoose");
 const cors = require("cors");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+require("dotenv").config();
 const { Resend } = require("resend");
 
 // Disable Mongoose command buffering to prevent timeout hangups if DB is offline
@@ -19,8 +20,8 @@ const io = new Server(server, {
   cors: { origin: "*" },
 });
 
-// Initialize Resend with your active API key
-const resend = new Resend("process.env.RESEND_API_KEY");
+// Initialize Resend with the key configured in the environment
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 // User Schema & Model
 const userSchema = new mongoose.Schema({
