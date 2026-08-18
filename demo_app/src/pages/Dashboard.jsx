@@ -4,7 +4,6 @@ import {
   MapPin,
   Users,
   Activity,
-  Clock,
   CarFront,
   CheckCircle2,
   AlertCircle,
@@ -26,39 +25,19 @@ export default function Dashboard() {
   const [liveBuses, setLiveBuses] = useState([]);
   const [selectedBus, setSelectedBus] = useState(null);
 
-  // Fetch initial fleet data and establish socket connection
   useEffect(() => {
     const fetchFleet = async () => {
       try {
         const response = await axios.get(
           "http://127.0.0.1:5000/api/admin/fleet",
         );
-        setLiveBuses(response.data);
+        if (response.data && response.data.length > 0) {
+          setLiveBuses(response.data);
+        }
       } catch (error) {
-        console.error("Failed to fetch fleet data:", error);
-        setLiveBuses([
-          {
-            busNumber: "AP39VD3942",
-            route: "VIJAYAWADA - KANKIPADU",
-            driverName: "V.NAGESWARA RAO",
-            status: "OFFLINE",
-            currentLocation: { lat: 0, lng: 0 },
-          },
-          {
-            busNumber: "AP39UH1758",
-            route: "VIJAYAWADA - SING NAGAR",
-            driverName: "S.VIJAYA PRASAD",
-            status: "OFFLINE",
-            currentLocation: { lat: 0, lng: 0 },
-          },
-          {
-            busNumber: "AP39VD3941",
-            route: "VIJAYAWADA - GOLLAPUDI , VARADHI",
-            driverName: "P.SESHAGIRI",
-            status: "OFFLINE",
-            currentLocation: { lat: 0, lng: 0 },
-          },
-        ]);
+        console.warn(
+          "Backend fleet endpoint offline, using default fallback state.",
+        );
       } finally {
         setIsFetchingData(false);
       }
@@ -68,6 +47,14 @@ export default function Dashboard() {
 
     const socket = io("http://127.0.0.1:5000", {
       transports: ["websocket"],
+      reconnectionAttempts: 5,
+    });
+
+    socket.on("initial_fleet_state", (data) => {
+      if (data && data.length > 0) {
+        setLiveBuses(data);
+        setIsFetchingData(false);
+      }
     });
 
     socket.on("bus_location_changed", (data) => {
@@ -121,7 +108,6 @@ export default function Dashboard() {
       animate="visible"
       className="w-full max-w-[1400px] mx-auto px-6 py-8 md:py-12"
     >
-      {/* Header Section */}
       <motion.div variants={itemVariants} className="mb-8 md:mb-10 w-full">
         <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-slate-900 dark:text-white mb-2 transition-colors duration-300">
           VignanTMS Student Dashboard
@@ -132,7 +118,6 @@ export default function Dashboard() {
         </p>
       </motion.div>
 
-      {/* Top Metrics Grid */}
       <motion.div
         variants={itemVariants}
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10"
@@ -210,7 +195,6 @@ export default function Dashboard() {
         </div>
       </motion.div>
 
-      {/* Main Content Area: Live Fleet Status Table */}
       <motion.div
         variants={itemVariants}
         className="mb-10 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl overflow-hidden shadow-sm transition-colors duration-300"
@@ -244,7 +228,7 @@ export default function Dashboard() {
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/50">
               {isFetchingData
-                ? [1, 2, 3, 4].map((index) => (
+                ? [1, 2, 3].map((index) => (
                     <tr key={index}>
                       <td className="p-4">
                         <div className="h-4 w-24 bg-zinc-200 dark:bg-zinc-800 rounded-lg animate-pulse"></div>
@@ -315,7 +299,6 @@ export default function Dashboard() {
         </div>
       </motion.div>
 
-      {/* Symmetrical Bottom Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         <motion.div
           variants={itemVariants}
@@ -431,7 +414,6 @@ export default function Dashboard() {
         </motion.div>
       </div>
 
-      {/* Interactive Map Modal */}
       <AnimatePresence>
         {selectedBus && (
           <motion.div
@@ -466,8 +448,7 @@ export default function Dashboard() {
                 </button>
               </div>
 
-              {/* Render Leaflet BusMap */}
-              <div className="w-full rounded-2xl overflow-hidden shadow-inner">
+              <div className="w-full h-[450px] rounded-2xl overflow-hidden shadow-inner relative z-10">
                 <BusMap bus={selectedBus} />
               </div>
             </motion.div>

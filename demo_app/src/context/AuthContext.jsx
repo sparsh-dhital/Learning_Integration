@@ -4,16 +4,27 @@ import axios from "axios";
 const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() => {
+    try {
+      const storedUser = localStorage.getItem("vignan_user");
+      // Safely check that storedUser exists and isn't a string literal like "undefined" or "null"
+      if (storedUser && storedUser !== "undefined" && storedUser !== "null") {
+        return JSON.parse(storedUser);
+      }
+    } catch (error) {
+      console.error("Failed to parse stored user from localStorage:", error);
+      localStorage.removeItem("vignan_user");
+      localStorage.removeItem("vignan_token");
+    }
+    return null;
+  });
+
   const [loading, setLoading] = useState(true);
 
-  // Check if a user is already logged in when the app loads
+  // Check if token already exists on mount
   useEffect(() => {
-    const storedUser = localStorage.getItem("vignan_user");
     const token = localStorage.getItem("vignan_token");
-
-    if (storedUser && token) {
-      setUser(JSON.parse(storedUser));
+    if (token && token !== "undefined") {
       axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
     }
     setLoading(false);
@@ -21,7 +32,6 @@ export function AuthProvider({ children }) {
 
   const login = async (identifier, password, role) => {
     try {
-      // Force connection to IPv4 instead of localhost to prevent Windows routing issues
       const response = await axios.post(
         "http://127.0.0.1:5000/api/auth/login",
         {
@@ -31,17 +41,17 @@ export function AuthProvider({ children }) {
         },
       );
 
-      const { token, userData } = response.data;
+      // Fixed: match backend property name 'user' instead of 'userData'
+      const { token, user: loggedInUser } = response.data;
 
       localStorage.setItem("vignan_token", token);
-      localStorage.setItem("vignan_user", JSON.stringify(userData));
+      localStorage.setItem("vignan_user", JSON.stringify(loggedInUser));
 
       axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
-      setUser(userData);
+      setUser(loggedInUser);
 
-      return { success: true, role: userData.role };
+      return { success: true, role: loggedInUser.role };
     } catch (error) {
-      // Print the exact error to the browser console for deep debugging
       console.error("FULL LOGIN ERROR:", error);
 
       return {

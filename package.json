@@ -1,0 +1,12 @@
+{
+  "name": "vignan-tms-root",
+  "version": "1.0.0",
+  "scripts": {
+    "server": "cd vignan-backend && node server.js",
+    "client": "cd demo_app && npm run dev",
+    "dev": "concurrently \"npm run server\" \"npm run client\""
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

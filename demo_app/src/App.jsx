@@ -5,9 +5,13 @@ import {
   Route,
   useLocation,
   Navigate,
+  useNavigate,
 } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Toaster } from "react-hot-toast";
+import { ShieldAlert, Lock, X, KeyRound } from "lucide-react";
+import axios from "axios";
+import toast from "react-hot-toast";
 
 // Context & Providers
 import { AuthProvider, useAuth } from "./context/AuthContext";
@@ -16,7 +20,7 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import Navbar from "./components/Navbar";
 import Hero from "./components/Hero";
 import FeatureGrid from "./components/FeatureGrid";
-import ContactForm from "./components/ContactForm";
+import ContactSection from "./components/ContactSection";
 import NotFound from "./components/NotFound";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AppLoader from "./components/AppLoader";
@@ -29,6 +33,113 @@ import Login from "./pages/Login";
 // Lazy Loaded Pages
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const DriverConsole = lazy(() => import("./pages/DriverConsole"));
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+
+// Hidden Admin Shortcut Gateway Component (Ctrl + Shift + A)
+function AdminGateway() {
+  const [isOpen, setIsOpen] = useState(false);
+  const [passkey, setPasskey] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toUpperCase() === "A") {
+        e.preventDefault();
+        setIsOpen(true);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  const handleUnlock = async (e) => {
+    e.preventDefault();
+    setIsLoading(true);
+    try {
+      const response = await axios.post(
+        "http://127.0.0.1:5000/api/admin/verify-passkey",
+        { passkey },
+      );
+      if (response.data.success) {
+        localStorage.setItem("admin_token", response.data.token);
+        toast.success("Admin gateway unlocked successfully");
+        setIsOpen(false);
+        navigate("/admin-panel");
+      }
+    } catch (err) {
+      toast.error("Access denied: Incorrect master passkey");
+    } finally {
+      setIsLoading(false);
+      setPasskey("");
+    }
+  };
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+          onClick={() => setIsOpen(false)}
+        >
+          <motion.div
+            initial={{ scale: 0.95, y: 20 }}
+            animate={{ scale: 1, y: 0 }}
+            exit={{ scale: 0.95, y: 20 }}
+            className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 w-full max-w-md rounded-3xl p-8 shadow-2xl relative text-slate-900 dark:text-white transition-colors duration-300"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={() => setIsOpen(false)}
+              className="absolute top-6 right-6 p-2 text-zinc-400 hover:text-slate-900 dark:hover:text-white rounded-full bg-zinc-100 dark:bg-zinc-800/50 cursor-pointer transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center mb-6">
+              <ShieldAlert className="w-6 h-6 text-red-500" />
+            </div>
+
+            <h3 className="text-xl font-bold tracking-tight mb-2">
+              Restricted Admin Gateway
+            </h3>
+            <p className="text-sm text-slate-500 dark:text-zinc-400 mb-6">
+              Enter your secure master passkey to unlock administrative
+              telemetry controls.
+            </p>
+
+            <form onSubmit={handleUnlock} className="space-y-4">
+              <div className="relative">
+                <KeyRound className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-400 dark:text-zinc-500" />
+                <input
+                  type="password"
+                  value={passkey}
+                  onChange={(e) => setPasskey(e.target.value)}
+                  placeholder="Enter master passkey..."
+                  autoFocus
+                  required
+                  className="w-full pl-12 pr-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-red-500/50 placeholder:text-zinc-400 font-mono"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full py-3 bg-red-600 hover:bg-red-500 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-red-600/20 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Lock className="w-4 h-4" />
+                {isLoading ? "Verifying Hash..." : "Authorize Access"}
+              </button>
+            </form>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
 
 function Home() {
   const containerVariants = {
@@ -55,67 +166,7 @@ function Home() {
       >
         <Hero itemVariants={itemVariants} />
         <FeatureGrid itemVariants={itemVariants} />
-
-        <motion.div variants={itemVariants} className="w-full pb-24">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch w-full">
-            <div className="md:col-span-2 w-full h-full">
-              <ContactForm />
-            </div>
-
-            <div className="w-full h-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-8 shadow-sm flex flex-col justify-between transition-colors duration-300">
-              <div>
-                <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-                    Transit Operations
-                  </h3>
-                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-teal-500/10 text-teal-600 dark:text-teal-400">
-                    Schedule
-                  </span>
-                </div>
-
-                <div className="space-y-4 text-xs text-slate-600 dark:text-slate-400">
-                  <div className="pb-3 border-b border-zinc-100 dark:border-zinc-800/60">
-                    <h4 className="font-semibold text-slate-900 dark:text-slate-200 mb-0.5">
-                      Operating Hours
-                    </h4>
-                    <p>
-                      Mon – Fri: 07:00 AM – 09:30 PM
-                      <br />
-                      Sat – Sun: 08:30 AM – 06:00 PM
-                    </p>
-                  </div>
-
-                  <div className="pb-3 border-b border-zinc-100 dark:border-zinc-800/60">
-                    <h4 className="font-semibold text-slate-900 dark:text-slate-200 mb-0.5">
-                      Peak Frequency
-                    </h4>
-                    <p>
-                      Every 8–10 minutes during morning and evening rush hours
-                      across loops.
-                    </p>
-                  </div>
-
-                  <div>
-                    <h4 className="font-semibold text-slate-900 dark:text-slate-200 mb-0.5">
-                      Emergency Hotline
-                    </h4>
-                    <p className="font-mono text-teal-600 dark:text-teal-400 font-semibold">
-                      +91 (Campus Security)
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6 pt-3 border-t border-zinc-100 dark:border-zinc-800/60 text-[11px] text-slate-400 dark:text-slate-500 flex items-center justify-between">
-                <span>VignanTMS Network</span>
-                <span className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span>{" "}
-                  Live Sync
-                </span>
-              </div>
-            </div>
-          </div>
-        </motion.div>
+        <ContactSection itemVariants={itemVariants} />
       </motion.div>
     </main>
   );
@@ -142,13 +193,13 @@ function AnimatedRoutes() {
           }
         />
 
-        {/* If logged in, automatically redirect away from login page to their specific dashboard */}
+        {/* Safe optional chaining implemented for role routing */}
         <Route
           path="/login"
           element={
             user ? (
               <Navigate
-                to={user.role === "DRIVER" ? "/driver-console" : "/dashboard"}
+                to={user?.role === "DRIVER" ? "/driver-console" : "/dashboard"}
                 replace
               />
             ) : (
@@ -201,6 +252,23 @@ function AnimatedRoutes() {
           />
         </Route>
 
+        {/* Secure Admin Dashboard Route */}
+        <Route
+          path="/admin-panel"
+          element={
+            <Suspense fallback={<AppLoader isLoading={true} />}>
+              <motion.div
+                initial={{ opacity: 0, scale: 0.98 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.4 }}
+              >
+                <AdminDashboard />
+              </motion.div>
+            </Suspense>
+          }
+        />
+
         {/* Catch-all 404 Route */}
         <Route
           path="*"
@@ -232,10 +300,10 @@ export default function App() {
   return (
     <AuthProvider>
       <Router>
+        <AdminGateway />
         <AppLoader isLoading={isAppLoading} />
         <CustomCursor />
 
-        {/* Fixed: Moved toast notification to bottom-right so it never overlaps the top navbar buttons */}
         <Toaster
           position="bottom-right"
           toastOptions={{
@@ -250,13 +318,7 @@ export default function App() {
 
         <SmoothScroll>
           <div className="min-h-screen bg-slate-50 dark:bg-[#030712] text-slate-900 dark:text-white font-sans overflow-x-hidden transition-colors duration-300 flex flex-col">
-            <div className="fixed inset-0 z-0 pointer-events-none">
-              <div className="absolute inset-0 bg-[url('/grid.svg')] bg-center opacity-15 dark:opacity-100 [mask-image:linear-gradient(180deg,black,rgba(0,0,0,0))] dark:[mask-image:linear-gradient(180deg,white,rgba(255,255,255,0))]" />
-              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[600px] bg-teal-500/10 dark:bg-teal-950/20 rounded-full blur-[120px]" />
-            </div>
-
             <Navbar />
-
             {!isAppLoading && (
               <div className="flex-1 flex flex-col">
                 <AnimatedRoutes />
