@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   MapPin,
   Users,
@@ -11,17 +11,82 @@ import {
   Compass,
   Server,
   Send,
+  Radio,
+  X,
 } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
+import { io } from "socket.io-client";
+import axios from "axios";
+import BusMap from "../components/BusMap";
 
 export default function Dashboard() {
+  const { user } = useAuth();
   const [isFetchingData, setIsFetchingData] = useState(true);
   const [formStatus, setFormStatus] = useState("idle");
+  const [liveBuses, setLiveBuses] = useState([]);
+  const [selectedBus, setSelectedBus] = useState(null);
 
+  // Fetch initial fleet data and establish socket connection
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsFetchingData(false);
-    }, 2500);
-    return () => clearTimeout(timer);
+    const fetchFleet = async () => {
+      try {
+        const response = await axios.get(
+          "http://127.0.0.1:5000/api/admin/fleet",
+        );
+        setLiveBuses(response.data);
+      } catch (error) {
+        console.error("Failed to fetch fleet data:", error);
+        setLiveBuses([
+          {
+            busNumber: "AP39VD3942",
+            route: "VIJAYAWADA - KANKIPADU",
+            driverName: "V.NAGESWARA RAO",
+            status: "OFFLINE",
+            currentLocation: { lat: 0, lng: 0 },
+          },
+          {
+            busNumber: "AP39UH1758",
+            route: "VIJAYAWADA - SING NAGAR",
+            driverName: "S.VIJAYA PRASAD",
+            status: "OFFLINE",
+            currentLocation: { lat: 0, lng: 0 },
+          },
+          {
+            busNumber: "AP39VD3941",
+            route: "VIJAYAWADA - GOLLAPUDI , VARADHI",
+            driverName: "P.SESHAGIRI",
+            status: "OFFLINE",
+            currentLocation: { lat: 0, lng: 0 },
+          },
+        ]);
+      } finally {
+        setIsFetchingData(false);
+      }
+    };
+
+    fetchFleet();
+
+    const socket = io("http://127.0.0.1:5000", {
+      transports: ["websocket"],
+    });
+
+    socket.on("bus_location_changed", (data) => {
+      setLiveBuses((prevBuses) =>
+        prevBuses.map((bus) =>
+          bus.busNumber === data.busNumber
+            ? {
+                ...bus,
+                status: "ON_ROUTE",
+                currentLocation: { lat: data.lat, lng: data.lng },
+              }
+            : bus,
+        ),
+      );
+    });
+
+    return () => {
+      socket.disconnect();
+    };
   }, []);
 
   const handleFormSubmit = async (e) => {
@@ -47,44 +112,23 @@ export default function Dashboard() {
     },
   };
 
-  const activeBuses = [
-    {
-      id: "BUS-A1",
-      route: "North Campus Loop",
-      status: "On Time",
-      eta: "2 mins",
-      passengers: 14,
-    },
-    {
-      id: "BUS-B2",
-      route: "South Tech Park",
-      status: "Delayed",
-      eta: "8 mins",
-      passengers: 42,
-    },
-    {
-      id: "BUS-C3",
-      route: "Main Library Express",
-      status: "On Time",
-      eta: "Arriving",
-      passengers: 5,
-    },
-  ];
+  const activeCount = liveBuses.filter((b) => b.status === "ON_ROUTE").length;
 
   return (
     <motion.div
       variants={containerVariants}
       initial="hidden"
       animate="visible"
-      className="w-full max-w-7xl mx-auto px-6 py-8 md:py-12"
+      className="w-full max-w-[1400px] mx-auto px-6 py-8 md:py-12"
     >
       {/* Header Section */}
-      <motion.div variants={itemVariants} className="mb-10">
+      <motion.div variants={itemVariants} className="mb-8 md:mb-10 w-full">
         <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-slate-900 dark:text-white mb-2 transition-colors duration-300">
-          VignanTMS Dashboard
+          VignanTMS Student Dashboard
         </h1>
-        <p className="text-slate-600 dark:text-slate-400 text-lg transition-colors duration-300">
-          Welcome back. Here is the real-time status of your campus routes.
+        <p className="text-slate-600 dark:text-slate-400 text-sm md:text-base lg:text-lg transition-colors duration-300 max-w-3xl break-words">
+          Welcome back{user ? `, ${user.name}` : ""} ({user?.identifier}).
+          Real-time tracking grid is active.
         </p>
       </motion.div>
 
@@ -108,7 +152,7 @@ export default function Dashboard() {
               <div className="h-9 w-16 bg-zinc-200 dark:bg-zinc-800 rounded-xl animate-pulse mb-1"></div>
             ) : (
               <h3 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-1">
-                4
+                {activeCount}
               </h3>
             )}
             <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
@@ -124,15 +168,11 @@ export default function Dashboard() {
             </div>
           </div>
           <div>
-            {isFetchingData ? (
-              <div className="h-9 w-16 bg-zinc-200 dark:bg-zinc-800 rounded-xl animate-pulse mb-1"></div>
-            ) : (
-              <h3 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-1">
-                61
-              </h3>
-            )}
+            <h3 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-1">
+              21
+            </h3>
             <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
-              Total Passengers
+              Total Fleet Routes
             </p>
           </div>
         </div>
@@ -144,15 +184,11 @@ export default function Dashboard() {
             </div>
           </div>
           <div>
-            {isFetchingData ? (
-              <div className="h-9 w-16 bg-zinc-200 dark:bg-zinc-800 rounded-xl animate-pulse mb-1"></div>
-            ) : (
-              <h3 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-1">
-                12
-              </h3>
-            )}
+            <h3 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-1">
+              GPS
+            </h3>
             <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
-              Approaching Stops
+              Real-Time Streaming
             </p>
           </div>
         </div>
@@ -164,99 +200,113 @@ export default function Dashboard() {
             </div>
           </div>
           <div>
-            {isFetchingData ? (
-              <div className="h-9 w-20 bg-zinc-200 dark:bg-zinc-800 rounded-xl animate-pulse mb-1"></div>
-            ) : (
-              <h3 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-1">
-                98%
-              </h3>
-            )}
+            <h3 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-1">
+              100%
+            </h3>
             <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
-              Network Health
+              WebSocket Uptime
             </p>
           </div>
         </div>
       </motion.div>
 
-      {/* Main Content Area */}
+      {/* Main Content Area: Live Fleet Status Table */}
       <motion.div
         variants={itemVariants}
         className="mb-10 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl overflow-hidden shadow-sm transition-colors duration-300"
       >
         <div className="p-6 md:p-8 border-b border-zinc-200 dark:border-zinc-800 flex justify-between items-center transition-colors duration-300">
-          <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Live Fleet Status
-          </h2>
-          <button className="text-sm font-semibold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer">
-            Refresh Data
-          </button>
+          <div className="flex items-center gap-3">
+            <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+              Live Fleet Telemetry
+            </h2>
+            <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-500/10 text-teal-600 dark:text-teal-400 text-xs font-semibold">
+              <Radio className="w-3 h-3 animate-pulse" /> Live Sync
+            </span>
+          </div>
+          <span className="text-xs text-slate-400 font-mono">
+            Updates automatically via Socket.io
+          </span>
         </div>
 
         <div className="overflow-x-auto p-2">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-zinc-100 dark:border-zinc-800/60 transition-colors duration-300">
-                <th className="p-4 font-semibold">Bus ID</th>
-                <th className="p-4 font-semibold">Active Route</th>
-                <th className="p-4 font-semibold">Passengers</th>
+                <th className="p-4 font-semibold">Bus Number</th>
+                <th className="p-4 font-semibold">Route</th>
+                <th className="p-4 font-semibold">Driver Name</th>
                 <th className="p-4 font-semibold">Status</th>
-                <th className="p-4 font-semibold text-right">ETA</th>
+                <th className="p-4 font-semibold text-right">
+                  Live Map / Action
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/50">
               {isFetchingData
-                ? [1, 2, 3].map((index) => (
+                ? [1, 2, 3, 4].map((index) => (
                     <tr key={index}>
                       <td className="p-4">
-                        <div className="h-4 w-16 bg-zinc-200 dark:bg-zinc-800 rounded-lg animate-pulse"></div>
+                        <div className="h-4 w-24 bg-zinc-200 dark:bg-zinc-800 rounded-lg animate-pulse"></div>
                       </td>
                       <td className="p-4">
-                        <div className="h-4 w-36 bg-zinc-200 dark:bg-zinc-800 rounded-lg animate-pulse"></div>
+                        <div className="h-4 w-48 bg-zinc-200 dark:bg-zinc-800 rounded-lg animate-pulse"></div>
                       </td>
                       <td className="p-4">
-                        <div className="h-4 w-12 bg-zinc-200 dark:bg-zinc-800 rounded-lg animate-pulse"></div>
+                        <div className="h-4 w-32 bg-zinc-200 dark:bg-zinc-800 rounded-lg animate-pulse"></div>
                       </td>
                       <td className="p-4">
                         <div className="h-6 w-20 bg-zinc-200 dark:bg-zinc-800 rounded-full animate-pulse"></div>
                       </td>
                       <td className="p-4 flex justify-end">
-                        <div className="h-4 w-16 bg-zinc-200 dark:bg-zinc-800 rounded-lg animate-pulse mt-1"></div>
+                        <div className="h-8 w-24 bg-zinc-200 dark:bg-zinc-800 rounded-xl animate-pulse mt-1"></div>
                       </td>
                     </tr>
                   ))
-                : activeBuses.map((bus) => (
+                : liveBuses.map((bus) => (
                     <tr
-                      key={bus.id}
+                      key={bus.busNumber}
                       className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/20 transition-colors duration-200"
                     >
-                      <td className="p-4 font-mono text-sm font-semibold text-slate-900 dark:text-slate-200">
-                        {bus.id}
+                      <td className="p-4 font-mono text-sm font-bold text-slate-900 dark:text-slate-200">
+                        {bus.busNumber}
                       </td>
                       <td className="p-4 text-sm font-medium text-slate-600 dark:text-slate-400">
                         {bus.route}
                       </td>
                       <td className="p-4 text-sm font-medium text-slate-600 dark:text-slate-400">
-                        {bus.passengers} / 50
+                        {bus.driverName}
                       </td>
                       <td className="p-4">
                         <span
                           className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
-                            bus.status === "On Time"
-                              ? "bg-green-100 text-green-700 dark:bg-green-500/10 dark:text-green-400"
-                              : "bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400"
+                            bus.status === "ON_ROUTE"
+                              ? "bg-green-100 text-green-700 dark:bg-green-500/10 dark:text-green-400 animate-pulse"
+                              : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
                           }`}
                         >
-                          {bus.status === "On Time" ? (
+                          {bus.status === "ON_ROUTE" ? (
                             <CheckCircle2 className="w-3.5 h-3.5" />
                           ) : (
                             <AlertCircle className="w-3.5 h-3.5" />
                           )}
-                          {bus.status}
+                          {bus.status === "ON_ROUTE" ? "On Route" : "Offline"}
                         </span>
                       </td>
-                      <td className="p-4 text-sm font-bold text-slate-900 dark:text-white text-right flex items-center justify-end gap-1.5">
-                        <Clock className="w-4 h-4 text-slate-400" />
-                        {bus.eta}
+                      <td className="p-4 text-right">
+                        {bus.status === "ON_ROUTE" &&
+                        bus.currentLocation?.lat !== 0 ? (
+                          <button
+                            onClick={() => setSelectedBus(bus)}
+                            className="px-4 py-2 bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-xs font-semibold transition-all shadow-sm cursor-pointer"
+                          >
+                            View Map
+                          </button>
+                        ) : (
+                          <span className="text-xs text-slate-400 font-mono">
+                            Awaiting Signal
+                          </span>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -287,9 +337,11 @@ export default function Dashboard() {
                   Select Bus ID
                 </label>
                 <select className="w-full px-4 py-3 bg-zinc-50 dark:bg-slate-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50">
-                  <option>BUS-A1 (North Campus Loop)</option>
-                  <option>BUS-B2 (South Tech Park)</option>
-                  <option>BUS-C3 (Main Library Express)</option>
+                  {liveBuses.map((b) => (
+                    <option key={b.busNumber}>
+                      {b.busNumber} ({b.route})
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -369,15 +421,59 @@ export default function Dashboard() {
                 <span className="text-sm font-medium text-slate-600 dark:text-slate-400">
                   Socket.io WebSockets
                 </span>
-                <span className="text-sm font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>{" "}
-                  Syncing...
+                <span className="text-sm font-semibold text-green-600 dark:text-green-400 flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>{" "}
+                  Active
                 </span>
               </div>
             </div>
           </div>
         </motion.div>
       </div>
+
+      {/* Interactive Map Modal */}
+      <AnimatePresence>
+        {selectedBus && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+            onClick={() => setSelectedBus(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 w-full max-w-3xl rounded-3xl p-6 shadow-2xl relative overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex justify-between items-center mb-4 pb-3 border-b border-zinc-100 dark:border-zinc-800">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse"></span>
+                    Live Tracking: {selectedBus.busNumber}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {selectedBus.route} • Driver: {selectedBus.driverName}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setSelectedBus(null)}
+                  className="p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-full transition-colors cursor-pointer text-slate-500"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Render Leaflet BusMap */}
+              <div className="w-full rounded-2xl overflow-hidden shadow-inner">
+                <BusMap bus={selectedBus} />
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }
